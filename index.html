@@ -247,8 +247,11 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
   function compile(type, src){
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s);
-    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS))
-      console.error(gl.getShaderInfoLog(s));
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
+      const msg = gl.getShaderInfoLog(s);
+      console.error(msg);
+      document.querySelector('.credit').textContent = 'Erreur shader : ' + msg;
+    }
     return s;
   }
   const prog = gl.createProgram();
@@ -256,7 +259,10 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
   gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
   gl.linkProgram(prog);
   if(!gl.getProgramParameter(prog, gl.LINK_STATUS)){
-    console.error(gl.getProgramInfoLog(prog)); return;
+    const msg = gl.getProgramInfoLog(prog);
+    console.error(msg);
+    document.querySelector('.credit').textContent = 'Erreur programme : ' + msg;
+    return;
   }
   gl.useProgram(prog);
 
@@ -396,6 +402,18 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
     gl.uniform1f(uTime, (now - start) / 1000);
     gl.uniform4f(uMouse, mx, my, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if(location.search.includes('debug') && !window._dbg && now-start > 2000){
+      window._dbg = true;
+      const px = new Uint8Array(4*64);
+      let sum = 0, mxv = 0;
+      for(let i=0;i<64;i++){
+        gl.readPixels(Math.floor(canvas.width*(i%8+.5)/8), Math.floor(canvas.height*(Math.floor(i/8)+.5)/8), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px, i*4);
+        sum += px[i*4]+px[i*4+1]+px[i*4+2];
+        mxv = Math.max(mxv, px[i*4], px[i*4+1], px[i*4+2]);
+      }
+      document.querySelector('.credit').textContent =
+        'debug ' + canvas.width + 'x' + canvas.height + ' moyenne=' + (sum/64/3).toFixed(1) + ' max=' + mxv;
+    }
     if(!document.hidden) requestAnimationFrame(frame);
     else setTimeout(() => requestAnimationFrame(frame), 400);
   }
